@@ -32,3 +32,14 @@ tmp-*.js
 test-*.js
 test-*.png
 *.png
+
+# Uploads generados en runtime
+backend/uploads/
+
+# Python
+scripts/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Resultados de tests
+frontend/test-results/
