@@ -1,0 +1,1008 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model RoleDefinition {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  name        String
+  description String?
+  isSystem    Boolean          @default(true)
+  permissions RolePermission[]
+  partyRoles  PartyRole[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Permission {
+  id        String           @id @default(uuid())
+  code      String           @unique
+  name      String
+  module    String
+  roles     RolePermission[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         RoleDefinition @relation(fields: [roleId], references: [id])
+  permission   Permission     @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+}
+
+model Party {
+  id                     String              @id @default(uuid())
+  partyType              PartyType
+  displayName            String
+  email                  String?             @unique
+  phone                  String?
+  phoneIsWhatsapp        Boolean             @default(false)
+  address                String?
+  city                   String?
+  province               String?
+  country                String              @default("EC")
+  notifyByEmail          Boolean             @default(true)
+  notifyByWhatsapp       Boolean             @default(false)
+  notifyBySms            Boolean             @default(false)
+  status                 PartyStatus         @default(ACTIVE)
+  auth                   PartyAuth?
+  person                 NaturalPerson?
+  organization           LegalEntity?
+  roles                  PartyRole[]
+  relationsAsA           PartyRelationship[] @relation("PartyA")
+  relationsAsB           PartyRelationship[] @relation("PartyB")
+  orders                 Order[]
+  invoices               ElectronicInvoice[] @relation("InvoiceParty")
+  representedEntities    LegalEntity[]       @relation("LegalRepresentative")
+  cashierShifts          CashShift[]         @relation("ShiftCashier")
+  openedShifts           CashShift[]         @relation("ShiftOpenedBy")
+  closedShifts           CashShift[]         @relation("ShiftClosedBy")
+  createdTaxRates        TaxRate[]           @relation("TaxRateCreatedBy")
+  voidRequestedOrders    Order[]             @relation("OrderVoidRequestedBy")
+  voidApprovedOrders     Order[]             @relation("OrderVoidApprovedBy")
+  createdJournalEntries  JournalEntry[]      @relation("JournalEntryCreatedBy")
+  createdExpenses        Expense[]           @relation("ExpenseCreatedBy")
+  updatedSystemSettings  SystemSetting[]     @relation("SystemSettingUpdatedBy")
+  fraudFlags             FraudFlag[]         @relation("PartyFraudFlags")
+  resolvedFraudFlags     FraudFlag[]         @relation("FraudFlagResolver")
+  reviewedTransfers      TransferValidation[] @relation("TransferReviewer")
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+}
+
+enum PartyType {
+  PERSON
+  ORGANIZATION
+}
+
+enum PartyStatus {
+  ACTIVE
+  INACTIVE
+  DELETION_REQUESTED
+  ANONYMIZED
+}
+
+model PartyAuth {
+  id                     String         @id @default(uuid())
+  partyId                String         @unique
+  party                  Party          @relation(fields: [partyId], references: [id])
+  passwordHash           String
+  requiresPasswordChange Boolean        @default(false)
+  lastLoginAt            DateTime?
+  lastLoginIp            String?
+  failedAttempts         Int            @default(0)
+  lockedUntil            DateTime?
+  refreshTokens          RefreshToken[]
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  authId    String
+  auth      PartyAuth @relation(fields: [authId], references: [id])
+  token     String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model NaturalPerson {
+  id             String       @id @default(uuid())
+  partyId        String       @unique
+  party          Party        @relation(fields: [partyId], references: [id])
+  firstName      String
+  middleName     String?
+  lastName       String
+  secondLastName String?
+  idType         PersonIdType
+  idNumber       String       @unique
+  nationality    String       @default("EC")
+  birthDate      DateTime?
+  gender         Gender?
+  phoneSecondary String?
+  createdAt      DateTime     @default(now())
+}
+
+enum PersonIdType {
+  CEDULA
+  PASSPORT
+  RUC_NATURAL
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+model LegalEntity {
+  id                       String          @id @default(uuid())
+  partyId                  String          @unique
+  party                    Party           @relation(fields: [partyId], references: [id])
+  ruc                      String          @unique
+  legalName                String
+  tradeName                String?
+  legalType                LegalEntityType
+  legalRepId               String?
+  legalRep                 Party?          @relation("LegalRepresentative", fields: [legalRepId], references: [id])
+  obligatedToAccountancy   Boolean         @default(false)
+  fiscalAddress            String?
+  fiscalCity               String?
+  website                  String?
+  logoUrl                  String?
+  createdAt                DateTime        @default(now())
+}
+
+enum LegalEntityType {
+  SA
+  CIA_LTDA
+  UNIPERSONAL
+  SAS
+  FUNDACION
+  ASOCIACION
+  OTRO
+}
+
+model PartyRole {
+  id                String              @id @default(uuid())
+  partyId           String
+  party             Party               @relation(fields: [partyId], references: [id])
+  roleDefinitionId  String
+  roleDefinition    RoleDefinition      @relation(fields: [roleDefinitionId], references: [id])
+  isActive          Boolean             @default(true)
+  employment        EmploymentContract?
+  customerProfile   CustomerProfile?
+  assignedAt        DateTime            @default(now())
+  revokedAt         DateTime?
+  assignedBy        String?
+
+  @@unique([partyId, roleDefinitionId])
+}
+
+model EmploymentContract {
+  id                String    @id @default(uuid())
+  partyRoleId       String    @unique
+  partyRole         PartyRole @relation(fields: [partyRoleId], references: [id])
+  jobTitle          String
+  department        String?
+  assignedRegisters String[]
+  startDate         DateTime
+  endDate           DateTime?
+  username          String?   @unique
+  notes             String?
+  createdAt         DateTime  @default(now())
+}
+
+model CustomerProfile {
+  id                     String    @id @default(uuid())
+  partyRoleId            String    @unique
+  partyRole              PartyRole @relation(fields: [partyRoleId], references: [id])
+  favoriteCategories     String[]
+  favoriteCities         String[]
+  receivePresaleAlerts   Boolean   @default(true)
+  receiveRecommendations Boolean   @default(true)
+  receiveBirthdayOffers  Boolean                @default(true)
+  notificationPreference NotificationPreference @default(EMAIL_ONLY)
+  whatsappNumber         String?
+  smsNumber              String?
+  totalOrders            Int                    @default(0)
+  totalSpent             Decimal   @default(0) @db.Decimal(10,2)
+  lastPurchaseAt         DateTime?
+  updatedAt              DateTime  @updatedAt
+}
+
+model PartyRelationship {
+  id               String           @id @default(uuid())
+  partyAId         String
+  partyA           Party            @relation("PartyA", fields: [partyAId], references: [id])
+  partyBId         String
+  partyB           Party            @relation("PartyB", fields: [partyBId], references: [id])
+  relationshipType RelationshipType
+  roleA            String?
+  roleB            String?
+  startDate        DateTime         @default(now())
+  endDate          DateTime?
+  notes            String?
+
+  @@unique([partyAId, partyBId, relationshipType])
+}
+
+enum RelationshipType {
+  EMPLOYMENT
+  LEGAL_REP
+  CORPORATE_CUSTOMER
+  SUBSIDIARY
+  FAMILY
+}
+
+model Taxonomy {
+  id          String         @id @default(uuid())
+  name        String
+  slug        String         @unique
+  description String?
+  isSystem    Boolean        @default(false)
+  terms       TaxonomyTerm[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model TaxonomyTerm {
+  id               String      @id @default(uuid())
+  taxonomyId       String
+  taxonomy         Taxonomy    @relation(fields: [taxonomyId], references: [id])
+  name             String
+  slug             String
+  description      String?
+  icon             String?
+  color            String?
+  sortOrder        Int         @default(0)
+  isActive         Boolean     @default(true)
+  eventTerms       EventTerm[]
+  venueTypeVenues  Venue[]
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@unique([taxonomyId, slug])
+}
+
+model Venue {
+  id              String        @id @default(uuid())
+  name            String
+  slug            String        @unique
+  description     String?
+  venueTypeTermId String?
+  venueTypeTerm   TaxonomyTerm? @relation(fields: [venueTypeTermId], references: [id])
+  address         String?
+  city            String?
+  province        String?
+  country         String        @default("EC")
+  capacity        Int?
+  mapsUrl         String?
+  imageUrl        String?
+  isActive        Boolean       @default(true)
+  events          Event[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model EventTerm {
+  id        String       @id @default(uuid())
+  eventId   String
+  event     Event        @relation(fields: [eventId], references: [id])
+  termId    String
+  term      TaxonomyTerm @relation(fields: [termId], references: [id])
+  sortOrder Int          @default(0)
+
+  @@unique([eventId, termId])
+}
+
+model EventSchedule {
+  id          String    @id @default(uuid())
+  eventId      String
+  event        Event     @relation(fields: [eventId], references: [id])
+  label        String?
+  startAt      DateTime
+  endAt        DateTime?
+  doorsOpenAt  DateTime?
+  sortOrder    Int       @default(0)
+  notes        String?   @db.Text
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model EventPaymentConfig {
+  id              String    @id @default(uuid())
+  eventId          String    @unique
+  event            Event     @relation(fields: [eventId], references: [id])
+  allowCard        Boolean   @default(true)
+  allowTransfer    Boolean   @default(true)
+  allowCash        Boolean   @default(true)
+  reserveMinutes   Int       @default(15)
+  taxRateId        String?
+  taxRate          TaxRate?  @relation(fields: [taxRateId], references: [id])
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Event {
+  id             String              @id @default(uuid())
+  name           String
+  slug           String              @unique
+  description    String              @db.Text
+  synopsis       String?             @db.Text
+  imageUrl       String
+  galleryUrls    String[]
+  date           DateTime
+  time           String
+  venueId        String?
+  venue          Venue?              @relation(fields: [venueId], references: [id])
+  venueText      String?
+  organizerName  String?
+  notes          String?             @db.Text
+  restrictions   String?             @db.Text
+  minAge         Int?
+  isFree         Boolean             @default(false)
+  status         EventStatus         @default(DRAFT)
+  isFeatured     Boolean             @default(false)
+  terms          EventTerm[]
+  schedules      EventSchedule[]
+  paymentConfig  EventPaymentConfig?
+  feeConfigs     EventFeeConfig[]
+  promotions     Promotion[]
+  ticketTypes    TicketType[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+}
+
+enum EventStatus {
+  DRAFT
+  PRESALE
+  PUBLISHED
+  SOLDOUT
+  CANCELLED
+  FINISHED
+}
+
+model TicketType {
+  id            String    @id @default(uuid())
+  eventId        String
+  event          Event     @relation(fields: [eventId], references: [id])
+  name           String
+  description    String?
+  price          Decimal   @db.Decimal(10,2)
+  serviceFee     Decimal   @default(0) @db.Decimal(10,2)
+  quantity       Int
+  sold           Int       @default(0)
+  minPerOrder    Int       @default(1)
+  maxPerOrder    Int       @default(10)
+  sortOrder      Int       @default(0)
+  color          String?
+  benefits       String[]
+  saleStartsAt   DateTime?
+  saleEndsAt     DateTime?
+  isActive       Boolean   @default(true)
+  tickets        Ticket[]
+}
+
+model TaxRate {
+  id                  String               @id @default(uuid())
+  name                String
+  code                String               @unique
+  description         String?              @db.Text
+  rate                Decimal              @db.Decimal(5,2)
+  isDefault           Boolean              @default(false)
+  isActive            Boolean              @default(true)
+  createdById         String?
+  createdBy           Party?               @relation("TaxRateCreatedBy", fields: [createdById], references: [id])
+  eventPaymentConfigs EventPaymentConfig[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+}
+
+model FeeType {
+  id               String             @id @default(uuid())
+  code             String             @unique
+  name             String
+  description      String?
+  calculationType  FeeCalculationType @default(PERCENTAGE)
+  value            Decimal            @db.Decimal(10,2)
+  scope            FeeScope
+  isAbsorbed       Boolean            @default(false)
+  isVisible        Boolean            @default(true)
+  isActive         Boolean            @default(true)
+  eventConfigs     EventFeeConfig[]
+  orderFeeDetails  OrderFeeDetail[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+}
+
+model EventFeeConfig {
+  id               String             @id @default(uuid())
+  eventId          String
+  event            Event              @relation(fields: [eventId], references: [id])
+  feeTypeId        String
+  feeType          FeeType            @relation(fields: [feeTypeId], references: [id])
+  calculationType  FeeCalculationType?
+  valueOverride    Decimal?           @db.Decimal(10,2)
+  isActive         Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@unique([eventId, feeTypeId])
+}
+
+model OrderFeeDetail {
+  id               String             @id @default(uuid())
+  orderId          String
+  order            Order              @relation(fields: [orderId], references: [id])
+  feeTypeId        String?
+  feeType          FeeType?           @relation(fields: [feeTypeId], references: [id])
+  name             String
+  code             String?
+  calculationType  FeeCalculationType @default(PERCENTAGE)
+  scope            FeeScope?
+  baseAmount       Decimal?           @db.Decimal(10,2)
+  amount           Decimal            @db.Decimal(10,2)
+  isTax            Boolean            @default(false)
+  isVisible        Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+}
+
+model Promotion {
+  id            String                @id @default(uuid())
+  eventId        String
+  event          Event                 @relation(fields: [eventId], references: [id])
+  code           String?               @unique
+  name           String
+  description    String?               @db.Text
+  discountType   PromotionDiscountType @default(PERCENTAGE)
+  value          Decimal               @db.Decimal(10,2)
+  startsAt       DateTime
+  endsAt         DateTime?
+  usageLimit     Int?
+  usedCount      Int                   @default(0)
+  isActive       Boolean               @default(true)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+}
+
+enum FeeCalculationType {
+  PERCENTAGE
+  FIXED
+}
+
+enum FeeScope {
+  ALL
+  ALL_PAYMENT_METHODS
+  CARD_ONLY
+  TRANSFER_ONLY
+  CASH_ONLY
+}
+
+enum PromotionDiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+model Order {
+  id                 String             @id @default(uuid())
+  orderNumber        String             @unique
+  partyId            String?
+  party              Party?             @relation(fields: [partyId], references: [id])
+  buyerName          String
+  buyerEmail         String
+  buyerPhone         String?
+  buyerIdNumber      String?
+  subtotal           Decimal            @db.Decimal(10,2)
+  feesTotal          Decimal            @default(0) @db.Decimal(10,2)
+  taxTotal           Decimal            @default(0) @db.Decimal(10,2)
+  total              Decimal            @db.Decimal(10,2)
+  status             OrderStatus        @default(PENDING)
+  paymentMethod      PaymentMethod
+  channel            OrderChannel        @default(WEB)
+  stripePaymentId    String?
+  stripeSessionId    String?
+  transferRef        String?
+  transferBank       String?
+  shiftId            String?
+  shift              CashShift?         @relation(fields: [shiftId], references: [id])
+  notes              String?
+  emailSent          Boolean            @default(false)
+  feeDetails         OrderFeeDetail[]
+  tickets            Ticket[]
+  invoice            ElectronicInvoice?
+  transferValidation TransferValidation?
+  fraudFlags         FraudFlag[]
+  voidRequestedById  String?
+  voidRequestedBy    Party?             @relation("OrderVoidRequestedBy", fields: [voidRequestedById], references: [id])
+  voidApprovedById   String?
+  voidApprovedBy     Party?             @relation("OrderVoidApprovedBy", fields: [voidApprovedById], references: [id])
+  voidReason         String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  expiresAt          DateTime?
+}
+
+enum OrderStatus {
+  PENDING
+  AWAITING_TRANSFER
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  PAYPHONE_CARD
+  PAYPHONE_WALLET
+  DATAFAST_WEB
+  DATAFAST_POS
+  DEUNA_QR
+  TRANSFER
+  CASH
+}
+enum OrderChannel {
+  WEB
+  CASHIER
+  APP
+}
+enum NotificationPreference {
+  EMAIL_ONLY
+  EMAIL_AND_WHATSAPP
+  EMAIL_AND_SMS
+  WHATSAPP_ONLY
+  SMS_ONLY
+}
+enum AiAnalysisStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+enum AiVerdict {
+  MATCH
+  MISMATCH
+  SUSPICIOUS
+  UNREADABLE
+}
+enum TransferDecision {
+  APPROVED
+  REJECTED
+}
+enum FraudType {
+  DUPLICATE_TRANSFER_REF
+  FAKE_VOUCHER
+  AMOUNT_MISMATCH
+  MULTIPLE_FAILED_ORDERS
+  MANUAL_FLAG
+}
+
+model TransferValidation {
+  id               String           @id @default(uuid())
+  orderId          String           @unique
+  referenceNumber  String
+  bankName         String
+  amount           Decimal          @db.Decimal(10,2)
+  transferDate     DateTime
+  voucherImageUrl  String
+  voucherImageHash String
+  isDuplicateRef   Boolean          @default(false)
+  isPreviousDate   Boolean          @default(false)
+  amountMatches    Boolean?
+  aiAnalysisStatus AiAnalysisStatus @default(PENDING)
+  aiExtractedData  Json?
+  aiVerdict        AiVerdict?
+  aiConfidence     Float?
+  aiNotes          String?
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  reviewDecision   TransferDecision?
+  reviewNote       String?
+  markedAsFraud    Boolean          @default(false)
+  fraudNote        String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  order            Order            @relation(fields: [orderId], references: [id])
+  reviewer         Party?           @relation("TransferReviewer", fields: [reviewedBy], references: [id])
+  @@index([referenceNumber])
+  @@index([voucherImageHash])
+  @@index([aiAnalysisStatus])
+  @@index([reviewDecision])
+}
+model FraudFlag {
+  id          String    @id @default(uuid())
+  partyId     String
+  orderId     String?
+  type        FraudType
+  description String
+  evidence    Json?
+  resolvedBy  String?
+  resolvedAt  DateTime?
+  resolution  String?
+  createdAt   DateTime  @default(now())
+  party       Party     @relation("PartyFraudFlags", fields: [partyId], references: [id])
+  resolver    Party?    @relation("FraudFlagResolver", fields: [resolvedBy], references: [id])
+  order       Order?    @relation(fields: [orderId], references: [id])
+  @@index([partyId])
+  @@index([type])
+  @@index([createdAt])
+}
+model CashRegister {
+  id          String      @id @default(uuid())
+  code        String?     @unique
+  name        String
+  location    String?
+  isActive    Boolean     @default(true)
+  shifts      CashShift[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model CashShift {
+  id                    String              @id @default(uuid())
+  registerId            String
+  register              CashRegister        @relation(fields: [registerId], references: [id])
+  cashierId             String
+  cashier               Party               @relation("ShiftCashier", fields: [cashierId], references: [id])
+  openedById            String
+  openedBy              Party               @relation("ShiftOpenedBy", fields: [openedById], references: [id])
+  closedById            String?
+  closedBy              Party?              @relation("ShiftClosedBy", fields: [closedById], references: [id])
+  openingAmount         Decimal             @db.Decimal(10,2)
+  expectedClosingAmount Decimal?            @db.Decimal(10,2)
+  actualClosingAmount   Decimal?            @db.Decimal(10,2)
+  status                CashShiftStatus     @default(OPEN)
+  notes                 String?
+  openedAt              DateTime            @default(now())
+  closedAt              DateTime?
+  orders                Order[]
+  vaultTransfers        VaultTransfer[]
+  differences           CashierDifference[]
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+}
+
+model VaultTransfer {
+  id            String            @id @default(uuid())
+  shiftId        String
+  shift          CashShift         @relation(fields: [shiftId], references: [id])
+  transferType   VaultTransferType
+  amount         Decimal           @db.Decimal(10,2)
+  notes          String?
+  createdAt      DateTime          @default(now())
+}
+
+model CashierDifference {
+  id               String      @id @default(uuid())
+  shiftId          String
+  shift            CashShift   @relation(fields: [shiftId], references: [id])
+  expectedAmount   Decimal     @db.Decimal(10,2)
+  actualAmount     Decimal     @db.Decimal(10,2)
+  differenceAmount Decimal     @db.Decimal(10,2)
+  notes            String?
+  createdAt        DateTime    @default(now())
+}
+
+enum CashShiftStatus {
+  OPEN
+  PENDING_REVIEW
+  CLOSED
+  VOIDED
+}
+
+enum VaultTransferType {
+  TO_VAULT
+  FROM_VAULT
+}
+
+model ElectronicInvoice {
+  id                  String                  @id @default(uuid())
+  orderId             String                  @unique
+  order               Order                   @relation(fields: [orderId], references: [id])
+  partyId             String?
+  party               Party?                  @relation("InvoiceParty", fields: [partyId], references: [id])
+  buyerName           String
+  buyerIdType         String
+  buyerId             String
+  invoiceNumber       String?                 @unique
+  accessKey           String?                 @unique
+  authorizationNumber String?
+  status              ElectronicInvoiceStatus @default(PENDING)
+  xmlUrl              String?
+  pdfUrl              String?
+  issuedAt            DateTime?
+  authorizedAt        DateTime?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+}
+
+enum ElectronicInvoiceStatus {
+  PENDING
+  PROCESSING
+  AUTHORIZED
+  REJECTED
+  VOIDED
+}
+
+model Ticket {
+  id            String       @id @default(uuid())
+  orderId        String
+  order          Order        @relation(fields: [orderId], references: [id])
+  ticketTypeId   String
+  ticketType     TicketType   @relation(fields: [ticketTypeId], references: [id])
+  qrCode         String       @unique
+  qrImageBase64  String?      @db.Text
+  holderName     String?
+  seatInfo       String?
+  status         TicketStatus @default(VALID)
+  scannedAt      DateTime?
+  scannedBy      String?
+  scannedGate    String?
+  createdAt      DateTime     @default(now())
+}
+
+enum TicketStatus {
+  VALID
+  USED
+  CANCELLED
+  TRANSFERRED
+}
+
+model AccountingAccount {
+  id            String             @id @default(uuid())
+  code          String             @unique
+  name          String
+  accountType   AccountingAccountType
+  parentId      String?
+  parent        AccountingAccount? @relation("AccountingAccountTree", fields: [parentId], references: [id])
+  children      AccountingAccount[] @relation("AccountingAccountTree")
+  isActive      Boolean            @default(true)
+  journalLines  JournalEntryLine[]
+  expenses      Expense[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+model JournalEntry {
+  id           String             @id @default(uuid())
+  entryNumber  String             @unique
+  entryDate    DateTime
+  description  String
+  createdById  String?
+  createdBy    Party?             @relation("JournalEntryCreatedBy", fields: [createdById], references: [id])
+  lines        JournalEntryLine[]
+  expense      Expense?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model JournalEntryLine {
+  id             String            @id @default(uuid())
+  journalEntryId String
+  journalEntry   JournalEntry      @relation(fields: [journalEntryId], references: [id])
+  accountId      String
+  account        AccountingAccount @relation(fields: [accountId], references: [id])
+  debit          Decimal           @default(0) @db.Decimal(10,2)
+  credit         Decimal           @default(0) @db.Decimal(10,2)
+  memo           String?
+}
+
+model Expense {
+  id             String        @id @default(uuid())
+  expenseNumber  String        @unique
+  description    String
+  amount         Decimal       @db.Decimal(10,2)
+  expenseDate    DateTime
+  status         ExpenseStatus @default(DRAFT)
+  accountId      String
+  account        AccountingAccount @relation(fields: [accountId], references: [id])
+  journalEntryId String?       @unique
+  journalEntry   JournalEntry? @relation(fields: [journalEntryId], references: [id])
+  createdById    String?
+  createdBy      Party?        @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+enum AccountingAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum ExpenseStatus {
+  DRAFT
+  APPROVED
+  PAID
+  CANCELLED
+}
+
+model SystemSetting {
+  id           String           @id @default(uuid())
+  group        String
+  key          String
+  value        String
+  valueType    SettingValueType @default(STRING)
+  description  String?          @db.Text
+  isPublic     Boolean          @default(false)
+  updatedById  String?
+  updatedBy    Party?           @relation("SystemSettingUpdatedBy", fields: [updatedById], references: [id])
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([group, key])
+}
+
+enum SettingValueType {
+  STRING
+  NUMBER
+  BOOLEAN
+  JSON
+}
+
+model AuditLog {
+  id         String       @id @default(uuid())
+  partyId    String?
+  partyEmail String?
+  ipAddress  String?
+  userAgent  String?
+  sessionId  String?
+  action     AuditAction
+  entityType String
+  entityId   String?
+  outcome    AuditOutcome
+  dataBefore Json?
+  dataAfter  Json?
+  metadata   Json?
+  errorCode  String?
+  errorDetail String?
+  requestId  String?
+  duration   Int?
+  createdAt  DateTime     @default(now())
+  @@index([partyId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, outcome, createdAt])
+  @@index([errorCode])
+}
+model SystemLog {
+  id         String    @id @default(uuid())
+  level      LogLevel
+  service    String
+  action     String
+  message    String
+  stackTrace String?   @db.Text
+  requestId  String?
+  partyId    String?
+  entityType String?
+  entityId   String?
+  context    Json?
+  duration   Int?
+  createdAt  DateTime  @default(now())
+  @@index([level, service, createdAt])
+  @@index([requestId])
+}
+model ErrorCatalog {
+  id               String        @id @default(uuid())
+  code             String        @unique
+  module           String
+  httpStatus       Int
+  severity         ErrorSeverity @default(ERROR)
+  technicalMessage String
+  userMessage      String
+  userAction       String?
+  showCodeToUser   Boolean       @default(true)
+  isRetryable      Boolean       @default(false)
+  isActive         Boolean       @default(true)
+  updatedAt        DateTime      @updatedAt
+  updatedBy        String?
+}
+enum AuditAction {
+  AUTH_LOGIN
+  AUTH_LOGIN_FAILED
+  AUTH_LOGOUT
+  AUTH_REGISTER
+  AUTH_PASSWORD_CHANGE
+  AUTH_PASSWORD_RESET
+  AUTH_ACCOUNT_LOCKED
+  ORDER_INITIATED
+  ORDER_CREATED
+  ORDER_PAYMENT_ATTEMPTED
+  ORDER_PAYMENT_SUCCESS
+  ORDER_PAYMENT_FAILED
+  PAYPHONE_PAYMENT_INITIATED
+  PAYPHONE_PAYMENT_SUCCESS
+  PAYPHONE_PAYMENT_FAILED
+  DATAFAST_PAYMENT_INITIATED
+  DATAFAST_PAYMENT_SUCCESS
+  DATAFAST_PAYMENT_FAILED
+  DEUNA_PAYMENT_INITIATED
+  DEUNA_PAYMENT_SUCCESS
+  DEUNA_PAYMENT_FAILED
+  ORDER_CANCELLED
+  ORDER_VOID_REQUESTED
+  ORDER_VOID_APPROVED
+  TRANSFER_SUBMITTED
+  TRANSFER_VOUCHER_UPLOADED
+  TRANSFER_AI_ANALYSIS_DONE
+  TRANSFER_AUTO_APPROVED
+  TRANSFER_MANUAL_REVIEW
+  TRANSFER_APPROVED
+  TRANSFER_REJECTED
+  SHIFT_OPENED
+  SHIFT_CLOSED
+  SHIFT_APPROVED
+  SHIFT_DISPUTED
+  CASH_SALE_CREATED
+  VAULT_TRANSFER_IN
+  VAULT_TRANSFER_OUT
+  TICKET_GENERATED
+  TICKET_SCANNED_VALID
+  TICKET_SCANNED_INVALID
+  TICKET_SCANNED_DUPLICATE
+  INVOICE_GENERATED
+  INVOICE_SENT_SRI
+  INVOICE_AUTHORIZED
+  INVOICE_REJECTED_SRI
+  INVOICE_RETRY
+  EVENT_CREATED
+  EVENT_PUBLISHED
+  EVENT_CANCELLED
+  PARTY_CREATED
+  PARTY_UPDATED
+  PARTY_DELETED
+  PARTY_DELETION_REQUESTED
+  ROLE_ASSIGNED
+  SETTINGS_CHANGED
+  TAX_RATE_CHANGED
+  FRAUD_FLAG_CREATED
+  FRAUD_FLAG_RESOLVED
+}
+enum AuditOutcome {
+  SUCCESS
+  FAILURE
+  PARTIAL
+}
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+  CRITICAL
+}
+enum ErrorSeverity {
+  INFO
+  WARNING
+  ERROR
+  CRITICAL
+}
+model NewsletterSubscriber {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model BannerSponsor {
+  id        String   @id @default(uuid())
+  imageUrl  String
+  linkUrl   String?
+  altText   String
+  isActive  Boolean  @default(true)
+  order     Int      @default(0)
+}
+
+
+
+
+

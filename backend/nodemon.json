@@ -1,0 +1,6 @@
+{
+  "watch": ["server.js", "src", "prisma"],
+  "ext": "js,json,prisma",
+  "ignore": ["node_modules"],
+  "delay": "300"
+}

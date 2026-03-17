@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<factura id="comprobante" version="2.26">
+  <infoTributaria>
+    <ambiente>1</ambiente>
+    <tipoEmision>1</tipoEmision>
+    <razonSocial>Tu Empresa</razonSocial>
+    <nombreComercial>Tu Empresa</nombreComercial>
+    <ruc>0999999999001</ruc>
+    <claveAcceso>1303202601099999999900110010010000000042961607916</claveAcceso>
+    <codDoc>01</codDoc>
+    <estab>001</estab>
+    <ptoEmi>001</ptoEmi>
+    <secuencial>000000004</secuencial>
+    <dirMatriz>Tu Empresa</dirMatriz>
+  </infoTributaria>
+  <infoFactura>
+    <fechaEmision>13/03/2026</fechaEmision>
+    <dirEstablecimiento>Estadio Olímpico Atahualpa, Quito</dirEstablecimiento>
+    <obligadoContabilidad>NO</obligadoContabilidad>
+    <tipoIdentificacionComprador>05</tipoIdentificacionComprador>
+    <razonSocialComprador>Administrador del Sistema</razonSocialComprador>
+    <identificacionComprador>0000000000</identificacionComprador>
+    <totalSinImpuestos>52.90</totalSinImpuestos>
+    <importeTotal>60.84</importeTotal>
+    <moneda>DOLAR</moneda>
+  </infoFactura>
+  <detalles>
+    
+      <detalle>
+        <codigoPrincipal>1</codigoPrincipal>
+        <descripcion>Ed Sheeran - Loop Tour Ecuador 2026 - Cancha General</descripcion>
+        <cantidad>1.00</cantidad>
+        <precioUnitario>52.90</precioUnitario>
+        <descuento>0.00</descuento>
+        <precioTotalSinImpuesto>52.90</precioTotalSinImpuesto>
+      </detalle>
+  </detalles>
+</factura>
